@@ -61,7 +61,7 @@ os.makedirs(PHOTO_DIR, exist_ok=True)
 # ---------------------------
 # Configuración Bluetooth
 # ---------------------------
-MAC_ANDROID = "XXXXXXXXXXXXXXXXX"
+MAC_ANDROID = "DC:33:3D:FD:19:B7"
 CANAL_OBEX = "12"
 
 # ---------------------------
@@ -72,11 +72,13 @@ menu_options = [
     "Foto Color",
     "Filtros",
     "Temporizador",
+    "Doble Exposicion",
     "Borrar Fotos",
     "Enviar a Android",
     "Bluetooth",
     "Apagar Camara",
 ]
+
 
 submenu_filtros_options = [
     "Normal",
@@ -88,8 +90,10 @@ submenu_filtros_options = [
     "Verde",
     "Espiral",
     "Wes Anderson",
-    "Negativo"
-
+    "Negativo",
+    "Lomo Clasico",
+    "Cross-Process",
+    "Toy Camera"    
 ]
 
 submenu_timer_options = [
@@ -98,6 +102,7 @@ submenu_timer_options = [
     "5 segundos",
     "10 segundos"
 ]
+
 
 # ---------------------------
 # Variables de estado
@@ -315,6 +320,149 @@ def delete_photos():
     update_display()
 
 # ---------------------------
+# Doble Exposición: Selección de fotos y mezcla
+# ---------------------------
+def double_exposure_menu():
+    """
+    Menú para seleccionar dos fotos y crear doble exposición.
+    """
+    fotos = sorted([f for f in os.listdir(PHOTO_DIR) if f.lower().endswith('.jpg')], reverse=True)
+    
+    if len(fotos) < 2:
+        show_message("Necesitas al menos 2 fotos", duration=2)
+        return
+    
+    # PASO 1: Seleccionar primera foto
+    index1 = 0
+    while pi.read(BTN_ENTER) == 0:
+        time.sleep(0.05)
+    
+    while True:
+        nombre = fotos[index1]
+        linea1 = nombre[:14]
+        linea2 = nombre[14:28] if len(nombre) > 14 else ""
+        
+        image = Image.new("1", (device.width, device.height), "black")
+        draw = ImageDraw.Draw(image)
+        draw.text((2, 0), "Foto 1/2", font=font, fill="white")
+        draw.text((2, 15), f"-> {linea1}", font=font, fill="white")
+        if linea2:
+            draw.text((5, 27), f"{linea2}", font=font, fill="white")
+        draw.text((2, 42), "ENTER: Confirmar", font=font, fill="white")
+        draw.text((2, 54), "TAKE: Cancelar", font=font, fill="white")
+        device.display(image)
+        
+        if pi.read(BTN_UP) == 0:
+            index1 = (index1 - 1) % len(fotos)
+            time.sleep(0.15)
+        elif pi.read(BTN_DOWN) == 0:
+            index1 = (index1 + 1) % len(fotos)
+            time.sleep(0.15)
+        elif pi.read(BTN_TAKE) == 0:
+            show_message("Cancelado", 1)
+            return
+        elif pi.read(BTN_ENTER) == 0:
+            break
+    
+    foto1 = fotos[index1]
+    show_message(f"Foto 1: {foto1[:10]}...", 1.5)
+    
+    # PASO 2: Seleccionar segunda foto
+    index2 = (index1 + 1) % len(fotos)
+    while pi.read(BTN_ENTER) == 0:
+        time.sleep(0.05)
+    
+    while True:
+        nombre = fotos[index2]
+        linea1 = nombre[:14]
+        linea2 = nombre[14:28] if len(nombre) > 14 else ""
+        
+        image = Image.new("1", (device.width, device.height), "black")
+        draw = ImageDraw.Draw(image)
+        draw.text((2, 0), "Foto 2/2", font=font, fill="white")
+        draw.text((2, 15), f"-> {linea1}", font=font, fill="white")
+        if linea2:
+            draw.text((5, 27), f"{linea2}", font=font, fill="white")
+        draw.text((2, 42), "ENTER: Confirmar", font=font, fill="white")
+        draw.text((2, 54), "TAKE: Cancelar", font=font, fill="white")
+        device.display(image)
+        
+        if pi.read(BTN_UP) == 0:
+            index2 = (index2 - 1) % len(fotos)
+            time.sleep(0.15)
+        elif pi.read(BTN_DOWN) == 0:
+            index2 = (index2 + 1) % len(fotos)
+            time.sleep(0.15)
+        elif pi.read(BTN_TAKE) == 0:
+            show_message("Cancelado", 1)
+            return
+        elif pi.read(BTN_ENTER) == 0:
+            break
+    
+    foto2 = fotos[index2]
+    show_message(f"Foto 2: {foto2[:10]}...", 1.5)
+    
+    # PASO 3: Seleccionar opacidad
+    opacidades = ["50/50", "60/40", "70/30", "40/60", "Screen"]
+    opacity_index = 0
+    
+    while pi.read(BTN_ENTER) == 0:
+        time.sleep(0.05)
+    
+    while True:
+        image = Image.new("1", (device.width, device.height), "black")
+        draw = ImageDraw.Draw(image)
+        draw.text((2, 0), "Mezcla", font=font, fill="white")
+        draw.text((2, 15), f"-> {opacidades[opacity_index]}", font=font, fill="white")
+        draw.text((2, 30), "UP/DOWN: Cambiar", font=font, fill="white")
+        draw.text((2, 42), "ENTER: Procesar", font=font, fill="white")
+        draw.text((2, 54), "TAKE: Cancelar", font=font, fill="white")
+        device.display(image)
+        
+        if pi.read(BTN_UP) == 0:
+            opacity_index = (opacity_index - 1) % len(opacidades)
+            time.sleep(0.15)
+        elif pi.read(BTN_DOWN) == 0:
+            opacity_index = (opacity_index + 1) % len(opacidades)
+            time.sleep(0.15)
+        elif pi.read(BTN_TAKE) == 0:
+            show_message("Cancelado", 1)
+            return
+        elif pi.read(BTN_ENTER) == 0:
+            break
+    
+    # PASO 4: Procesar
+    show_progress("Procesando...", "Doble exposicion")
+    
+    try:
+        timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
+        output_file = os.path.join(PHOTO_DIR, f"dobleexp_{timestamp}.jpg")
+        
+        ruta1 = os.path.join(PHOTO_DIR, foto1)
+        ruta2 = os.path.join(PHOTO_DIR, foto2)
+        
+        # Aplicar mezcla según opacidad seleccionada
+        if opacidades[opacity_index] == "50/50":
+            success = filtros.filtro_doble_exposicion(ruta1, ruta2, output_file, alpha=0.5)
+        elif opacidades[opacity_index] == "60/40":
+            success = filtros.filtro_doble_exposicion(ruta1, ruta2, output_file, alpha=0.6)
+        elif opacidades[opacity_index] == "70/30":
+            success = filtros.filtro_doble_exposicion(ruta1, ruta2, output_file, alpha=0.7)
+        elif opacidades[opacity_index] == "40/60":
+            success = filtros.filtro_doble_exposicion(ruta1, ruta2, output_file, alpha=0.4)
+        elif opacidades[opacity_index] == "Screen":
+            success = filtros.filtro_doble_exposicion_screen(ruta1, ruta2, output_file)
+        
+        if success:
+            show_message("Listo!\nDoble exposicion", duration=2)
+        else:
+            show_message("Error procesando", duration=2)
+            
+    except Exception as e:
+        print(f"Error en doble exposicion: {e}")
+        show_message("Error", duration=2)
+
+# ---------------------------
 # Enviar foto individual por BT (menú)
 # ---------------------------
 def send_single_photo_menu():
@@ -473,18 +621,21 @@ def take_photo(mode):
                     filtros.filtro_matrix_simple(base_file, final_file)
                 except:
                     final_file = base_file
+
             elif filtro_seleccionado == "Espiral":
                 final_file = base_file.replace(".jpg", "_espiral.jpg")
                 try:
                     filtros.filtro_espiral(base_file, final_file, intensidad=6.0)
                 except:
                     final_file = base_file
+
             elif filtro_seleccionado == "Wes Anderson":
                 final_file = base_file.replace(".jpg", "_wes.jpg")
                 try:
                     filtros.filtro_wes_anderson(base_file, final_file)
                 except:
                     final_file = base_file
+
             elif filtro_seleccionado == "Negativo":
                 final_file = base_file.replace(".jpg", "_negativo.jpg")
                 try:
@@ -492,6 +643,27 @@ def take_photo(mode):
                 except:
                       final_file = base_file
 
+            elif filtro_seleccionado == "Lomo Clasico":
+                final_file = base_file.replace(".jpg", "_lomo.jpg")
+                try:
+                    filtros.filtro_lomo_clasico(base_file, final_file)
+                except:
+                    final_file = base_file
+            
+            elif filtro_seleccionado == "Cross-Process":
+                final_file = base_file.replace(".jpg", "_xpro.jpg")
+                try:
+                    filtros.filtro_xpro(base_file, final_file)
+                except:
+                    final_file = base_file
+
+            elif filtro_seleccionado == "Toy Camera":
+                final_file = base_file.replace(".jpg", "_toy.jpg")
+                try:
+                    filtros.filtro_toy_camera(base_file, final_file)
+                except:
+                    final_file = base_file
+                
         try:
             filtros.cleanup_memory()
         except:
@@ -548,6 +720,9 @@ def confirm_selection():
         elif option == "Temporizador":
             submenu_active = True
             submenu_type = 'timer'
+        
+        elif option == "Doble Exposicion":
+            double_exposure_menu()
             
         elif option == "Apagar Camara":
             show_message("Apagando...", 2)
